@@ -1053,7 +1053,8 @@ The convected tangent is the derivative of the second Piola-Kirchhoff stress wit
 Green-Lagrange strain, all in the reference configuration,
 ```math
 \\mathbb{C}_{IJKL} = \\frac{\\partial S_{IJ}}{\\partial E_{KL}} = 2\\,\\frac{\\partial S_{IJ}}{\\partial C_{KL}}
-= \\frac{\\partial^2 W}{\\partial E_{IJ}\\,\\partial E_{KL}} .
+= \\frac{\\partial^2 W}{\\partial E_{IJ}\\,\\partial E_{KL}}
+= 4\\,\\frac{\\partial^2 W}{\\partial C_{IJ}\\,\\partial C_{KL}} .
 ```
 It has the major symmetry ``\\mathbb{C}_{IJKL} = \\mathbb{C}_{KLIJ}`` for a hyperelastic material,
 and the minor symmetries ``\\mathbb{C}_{IJKL} = \\mathbb{C}_{JIKL} = \\mathbb{C}_{IJLK}``.
