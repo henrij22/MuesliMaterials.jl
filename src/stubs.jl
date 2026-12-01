@@ -928,34 +928,76 @@ function contractWithAllTangents! end
 @doc """
     firstPiolaKirchhoffStress!(mp, P::Itensor)
 
-Compute the first Piola-Kirchhoff stress ``P`` into `P`.
+Compute the first Piola-Kirchhoff stress ``\\mathbf{P}`` into `P`.
 
-``P`` is **not** symmetric, hence the general [`Itensor`](@ref). It relates to the second
-Piola-Kirchhoff stress by ``P = FS``.
+# Details
+With the stored energy ``W(\\mathbf{F})``, the first Piola-Kirchhoff stress is the work conjugate of
+the deformation gradient,
+```math
+\\mathbf{P} = \\frac{\\partial W}{\\partial \\mathbf{F}}, \\qquad
+P_{iJ} = \\frac{\\partial W}{\\partial F_{iJ}} .
+```
+It is a two-point tensor (current configuration in the first index, reference configuration in the
+second) and relates to the other stress measures by
+``\\mathbf{P} = \\mathbf{F}\\mathbf{S} = \\boldsymbol{\\tau}\\mathbf{F}^{-T} = J\\boldsymbol{\\sigma}\\mathbf{F}^{-T}``.
+
+``\\mathbf{P}`` is **not** symmetric, hence the general [`Itensor`](@ref).
+
+# See Also
+- [`materialTangent!`](@ref MuesliMaterials.materialTangent!) for its derivative
+  ``\\partial\\mathbf{P}/\\partial\\mathbf{F}``
 """
 function firstPiolaKirchhoffStress! end
 
 @doc """
     secondPiolaKirchhoffStress!(mp, S::Istensor)
 
-Compute the symmetric second Piola-Kirchhoff stress ``S`` into `S`.
+Compute the symmetric second Piola-Kirchhoff stress ``\\mathbf{S}`` into `S`.
 
-``S`` is unaffected by a rigid rotation of the deformation, which makes it the convenient
+# Details
+``\\mathbf{S}`` is the work conjugate of the Green-Lagrange strain
+``\\mathbf{E} = \\tfrac{1}{2}(\\mathbf{F}^T\\mathbf{F} - \\mathbf{I}) = \\tfrac{1}{2}(\\mathbf{C} - \\mathbf{I})``,
+```math
+\\mathbf{S} = \\frac{\\partial W}{\\partial \\mathbf{E}} = 2\\,\\frac{\\partial W}{\\partial \\mathbf{C}}, \\qquad
+\\mathbf{S} = \\mathbf{F}^{-1}\\mathbf{P} = J\\,\\mathbf{F}^{-1}\\boldsymbol{\\sigma}\\,\\mathbf{F}^{-T} .
+```
+It is the pull-back of the Kirchhoff stress to the reference configuration.
+
+``\\mathbf{S}`` is unaffected by a rigid rotation of the deformation, which makes it the convenient
 measure for a material-frame formulation.
+
+# See Also
+- [`convectedTangent!`](@ref MuesliMaterials.convectedTangent!) for its derivative
+  ``\\partial\\mathbf{S}/\\partial\\mathbf{E}``
 """
 function secondPiolaKirchhoffStress! end
 
 @doc """
     KirchhoffStress!(mp, τ::Istensor)
 
-Compute the Kirchhoff stress ``\\tau = J\\sigma = PF^{T}`` into `τ`.
+Compute the Kirchhoff stress ``\\boldsymbol{\\tau}`` into `τ`.
+
+# Details
+The Kirchhoff stress is the Cauchy stress weighted with the volume change ``J = \\det\\mathbf{F}``,
+```math
+\\boldsymbol{\\tau} = J\\boldsymbol{\\sigma} = \\mathbf{P}\\mathbf{F}^T = \\mathbf{F}\\mathbf{S}\\mathbf{F}^T ,
+```
+i.e. the push-forward of ``\\mathbf{S}``. It is the stress measure of the principal-stress
+return mapping in [`FplasticMaterial`](@ref).
 """
 function KirchhoffStress! end
 
 @doc """
     CauchyStress!(mp, σ::Istensor)
 
-Compute the Cauchy (true) stress ``\\sigma`` into `σ`.
+Compute the Cauchy (true) stress ``\\boldsymbol{\\sigma}`` into `σ`.
+
+# Details
+The Cauchy stress is the force per unit *current* area,
+```math
+\\boldsymbol{\\sigma} = \\frac{1}{J}\\boldsymbol{\\tau} = \\frac{1}{J}\\,\\mathbf{P}\\mathbf{F}^T
+= \\frac{1}{J}\\,\\mathbf{F}\\mathbf{S}\\mathbf{F}^T, \\qquad J = \\det\\mathbf{F} .
+```
 """
 function CauchyStress! end
 
@@ -1004,7 +1046,26 @@ function convergedDeformationGradient end
 @doc """
     convectedTangent!(mp, c::Itensor4)
 
-Compute the convected (material) tangent into `c`.
+Compute the convected tangent into `c`.
+
+# Details
+The convected tangent is the derivative of the second Piola-Kirchhoff stress with respect to the
+Green-Lagrange strain, all in the reference configuration,
+```math
+\\mathbb{C}_{IJKL} = \\frac{\\partial S_{IJ}}{\\partial E_{KL}} = 2\\,\\frac{\\partial S_{IJ}}{\\partial C_{KL}}
+= \\frac{\\partial^2 W}{\\partial E_{IJ}\\,\\partial E_{KL}}
+= 4\\,\\frac{\\partial^2 W}{\\partial C_{IJ}\\,\\partial C_{KL}} .
+```
+It has the major symmetry ``\\mathbb{C}_{IJKL} = \\mathbb{C}_{KLIJ}`` for a hyperelastic material,
+and the minor symmetries ``\\mathbb{C}_{IJKL} = \\mathbb{C}_{JIKL} = \\mathbb{C}_{IJLK}``.
+
+It is the tangent to use with ``\\mathbf{S}`` and ``\\mathbf{E}`` in a total Lagrangian formulation, see
+[`secondPiolaKirchhoffStress!`](@ref MuesliMaterials.secondPiolaKirchhoffStress!).
+
+# See Also
+- [`materialTangent!`](@ref MuesliMaterials.materialTangent!),
+  [`spatialTangent!`](@ref MuesliMaterials.spatialTangent!) for the same tangent expressed
+  with respect to the first Piola-Kirchhoff stress and in the current configuration
 """
 function convectedTangent! end
 
@@ -1012,6 +1073,22 @@ function convectedTangent! end
     materialTangent!(mp, c::Itensor4)
 
 Compute the material tangent into `c`.
+
+# Details
+The material tangent is the derivative of the first Piola-Kirchhoff stress with respect to the
+deformation gradient,
+```math
+\\mathbb{A}_{iJkL} = \\frac{\\partial P_{iJ}}{\\partial F_{kL}}
+= \\frac{\\partial^2 W}{\\partial F_{iJ}\\,\\partial F_{kL}}
+= \\delta_{ik}\\, S_{JL} + F_{iI}\\, F_{kK}\\, \\mathbb{C}_{IJKL} .
+```
+It is a two-point tensor with the major symmetry ``\\mathbb{A}_{iJkL} = \\mathbb{A}_{kLiJ}``, but
+no minor symmetries, and is the consistent tangent of a total Lagrangian formulation written in
+terms of ``\\mathbf{P}`` and ``\\mathbf{F}``.
+
+# See Also
+- [`convectedTangent!`](@ref MuesliMaterials.convectedTangent!) for the ``\\mathbb{C}`` it is built from
+- [`firstPiolaKirchhoffStress!`](@ref MuesliMaterials.firstPiolaKirchhoffStress!)
 """
 function materialTangent! end
 
@@ -1019,6 +1096,20 @@ function materialTangent! end
     spatialTangent!(mp, c::Itensor4)
 
 Compute the spatial tangent into `c`.
+
+# Details
+The spatial tangent is the push-forward of the convected tangent to the current configuration,
+```math
+c_{ijkl} = \\frac{1}{J}\\, F_{iI}\\, F_{jJ}\\, F_{kK}\\, F_{lL}\\, \\mathbb{C}_{IJKL},
+\\qquad J = \\det\\mathbf{F} .
+```
+It carries the minor and major symmetries of ``\\mathbb{C}`` and is the tangent that goes with the
+Cauchy stress ``\\boldsymbol{\\sigma}``, see
+[`CauchyStress!`](@ref MuesliMaterials.CauchyStress!), in an updated Lagrangian formulation. Without
+the factor ``1/J`` it is the tangent belonging to the Kirchhoff stress ``\\boldsymbol{\\tau}``.
+
+# See Also
+- [`convectedTangent!`](@ref MuesliMaterials.convectedTangent!)
 """
 function spatialTangent! end
 
